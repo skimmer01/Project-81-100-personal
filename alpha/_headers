@@ -18,3 +18,5 @@
   Cache-Control: no-cache
 /style.css
   Cache-Control: no-cache
+/wolf-now.js
+  Cache-Control: no-cache

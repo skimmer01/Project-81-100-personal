@@ -28,3 +28,14 @@ are transparent local rules. Do not store sensitive personal data in local stora
 ## Run and test
 Serve alpha/ as a static site. Run `node --test tests/*.test.mjs`.
 Production deploys use the existing Netlify site's Git-connected main branch.
+
+## Immediate-value experiment
+The home screen now starts with a free-form thought composer. The local
+organizer proposes a reviewable next action and separates likely decisions and
+other thoughts into an optional mental inbox. Users choose which action to
+focus on and whether to park the rest. The decision worksheet records trade-offs,
+not verdicts, and the life mirror uses actual completion/parking records.
+The full discovery questionnaire remains optional; a single optional question
+appears after the first saved/completed action, with a daily limit. No data
+leaves the app for AI inference. This is a prototype of the experience, not
+a genuine conversational model, account system, or paid product.

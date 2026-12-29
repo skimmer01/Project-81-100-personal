@@ -1,6 +1,6 @@
 // Psychology-informed preferences, not a psychometric or diagnostic test.
 // Every recommendation is transparent and generated on-device.
-import { CATEGORIES, cleanText, LESSONS } from './model.js?v=wolf2';
+import { CATEGORIES, cleanText, LESSONS } from './model.js?v=wolf3';
 export const AREAS=CATEGORIES.map(([id,label])=>[id,label]);
 export const VALUES=[['freedom','Freedom & independence'],['growth','Growth & mastery'],['security','Stability & security'],['connection','Connection & love'],['adventure','Adventure & discovery'],['purpose','Purpose & contribution'],['peace','Peace & balance'],['achievement','Achievement & recognition']];
 export const FOUNDATION=[['body','Move my body'],['mind','Mind & recovery'],['money','Financial stability'],['relationships','Meaningful connections'],['home','A home that supports me'],['joy','Make space for joy']];

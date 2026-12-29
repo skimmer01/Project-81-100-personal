@@ -1,5 +1,7 @@
-import {Store,PREFIX,PRIOR_PREFIX,CATEGORIES,ENERGY,STATUSES,LESSONS,id,day,dayOffset,labelCategory,validUrl,cleanText,splitCapture,suggestCategory,recommend} from './model.js?v=wolf2';
-import {QUESTIONS,VALUES,FOUNDATION,AREAS,MODES,STATE_CHOICES,normalizeAnswer,makeProfile,chapterLabel,styleLabel,labels,coachingLine,planFor,selectInsight,reviewDue,supportHint} from './wolf-profile.js?v=wolf2';
+import {Store,PREFIX,PRIOR_PREFIX,CATEGORIES,ENERGY,STATUSES,LESSONS,id,day,dayOffset,labelCategory,validUrl,cleanText,splitCapture,suggestCategory,recommend} from './model.js?v=wolf3';
+import {QUESTIONS,VALUES,FOUNDATION,AREAS,MODES,STATE_CHOICES,normalizeAnswer,makeProfile,chapterLabel,styleLabel,labels,coachingLine,planFor,selectInsight,reviewDue,supportHint} from './wolf-profile.js?v=wolf3';
+
+import {organize,reasonFor,mirror,areaOf} from './wolf-now.js?v=wolf3';
 
 const store=new Store(localStorage);
 const $=s=>document.querySelector(s);
@@ -55,7 +57,7 @@ function catOptions(current='mind'){return CATEGORIES.map(c=>'<option value="'+c
 function updateTheme(){document.body.dataset.energy=energy();document.body.dataset.theme=pref('theme','adaptive');document.body.dataset.reduceMotion=String(!!pref('reduceMotion',false));document.body.dataset.contrast=String(!!pref('contrast',false));}
 function navigation(){const markup=nav.map(([p,label,i])=>'<button type="button" data-page="'+p+'" class="'+(page===p?'active':'')+'" '+(page===p?'aria-current="page"':'')+'>'+ic(i)+'<span>'+label+'</span></button>').join('');$('#desktop-nav').innerHTML=markup;$('#mobile-nav').innerHTML=markup;}
 function goto(p,scroll=true){if(!['today','life','grow','coach','journey','profile','settings','onboarding'].includes(p))p='today';page=p;render();if(scroll){window.scrollTo({top:0,behavior:'auto'});$('#main').focus({preventScroll:true});}}
-function render(){if(rendering)return;rendering=true;try{const onboarding=page==='onboarding'||(!profileData()&&!pref('wolf-intro-skipped',false));document.body.dataset.onboarding=String(onboarding);document.body.dataset.mode=currentMode();updateTheme();if(onboarding){page='onboarding';$('#page-content').innerHTML=wolfWelcome();installIcons();return;}navigation();$('#page-date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}).toUpperCase();$('#page-title').textContent=nav.find(n=>n[0]===page)?.[1]||(page==='journey'?'Journey':'Settings');$('#page-content').innerHTML=({today:wolfToday,life,grow,coach,journey,profile:wolfProfile,settings})[page]();installIcons();}finally{rendering=false;}}
+function render(){if(rendering)return;rendering=true;try{const onboarding=page==='onboarding';document.body.dataset.onboarding=String(onboarding);document.body.dataset.mode=currentMode();updateTheme();if(onboarding){page='onboarding';$('#page-content').innerHTML=wolfWelcome();installIcons();return;}navigation();$('#page-date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}).toUpperCase();$('#page-title').textContent=nav.find(n=>n[0]===page)?.[1]||(page==='journey'?'Journey':'Settings');$('#page-content').innerHTML=({today:nowHome,life,grow,coach,journey,profile:wolfProfile,settings})[page]();installIcons();}finally{rendering=false;}}
 function profileData(){const p=pref('wolf-profile',null);return p&&typeof p==='object'?p:null;}
 function currentMode(){const m=pref('mode:'+date(),'steady');return MODES.some(x=>x[0]===m)?m:'steady';}
 function wolfPlan(){return planFor(profileData(),currentMode(),date(),activeMissions(),list('feedback'));}
@@ -110,6 +112,69 @@ function priorBackup(){
  for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith(PRIOR_PREFIX)){const c=key.slice(PRIOR_PREFIX.length).split(':')[0];try{if(records[c])records[c].push(JSON.parse(localStorage.getItem(key)));}catch{}}}
  if(!Object.values(records).some(x=>x.length)){toast('No prior Alpha records found on this browser.');return;}
  try{const url=URL.createObjectURL(new Blob([JSON.stringify({format:'project0100-alpha-backup',version:1,createdAt:new Date().toISOString(),records},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='project0100-previous-alpha-'+date()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Previous Alpha backup exported.');}catch{toast('Could not export previous data.');}
+}
+
+let nowInput='',nowReview=null,nowSelection=null,nowPark=true;
+function currentInbox(){return list('captures').filter(c=>!c.archived&&!c.converted);}
+function nowHome(){
+ const p=profileData()||{},name=p.name||cleanText(pref('name',''),35),mode=currentMode(),ms=activeMissions(),pending=next().kind==='mission'?next().item:null;
+ const counts=mirror(list('missions'),list('captures'),list('feedback'),dayOffset(date(),-6));
+ const insight=selectInsight(p,mode,date());
+ const plan=wolfPlan();
+ const stuck=pref('now-stuck:'+date(),null);
+ const rescue=stuck?rescueCard(stuck):'';
+ const discovery=(counts.done||counts.parked)?quickDiscovery(p):'';
+ const resume=pending?'<section class="card resume-now"><div><span class="eyebrow">PICK UP WHERE YOU LEFT OFF</span><h2>'+html(pending.title)+'</h2><p class="muted">'+pending.minutes+' minutes · '+html(labelCategory(pending.category))+'</p></div>'+btn(ic('play')+' Focus','focus','primary')+'</section>':'';
+ return '<div class="now-layout"><section class="now-hero"><div class="now-portrait"><img src="assets/wolfie.webp" alt="Wolfie, in warm gold light"></div><div class="now-intro"><span class="eyebrow gold">WOLFIE</span><h2>'+(name?'What’s on your mind, '+html(name)+'?':'What’s on your mind?')+'</h2><p>Messy thoughts welcome. Let’s find your next move.</p><form id="now-form" class="now-compose"><label for="now-text" class="sr-only">What’s taking up space in your head?</label><textarea id="now-text" name="thoughts" maxlength="4000" rows="4" placeholder="I need to… I’m worried about… I want to…">'+html(nowInput)+'</textarea><div class="now-compose-actions">'+btn(ic('mic')+' Speak','now-voice','secondary')+'<button type="submit" class="btn btn-primary">Find my next move '+ic('arrow')+'</button></div><p id="now-voice-status" class="privacy-note">Local planning, not live AI. Typed thoughts stay on this device. Voice may use your browser’s speech service. Save only what you choose.</p></form><div class="now-shortcuts">'+btn('I’m stuck','wolf-stuck','secondary')+btn('Help me decide','now-decision','secondary')+btn('Brain dump inbox ('+counts.parked+')','now-inbox','quiet')+'</div></div></section>'+
+ (nowReview?nowResult():'')+rescue+resume+
+ '<div class="now-utility">'+(p.priorities?.length&&plan.length&&!pending?'<section class="card wolf-suggestion"><div class="eyebrow">ALIGNED WITH YOUR CHAPTER</div><h2>'+html(plan[0].title)+'</h2><p class="muted">'+html(plan[0].reason)+'</p><div class="row-actions">'+btn('Choose this move','wolf-accept','primary','data-id="'+html(plan[0].key)+'"')+btn('Not today','wolf-decline','quiet','data-id="'+html(plan[0].key)+'"')+'</div></section>':'')+
+ '<section class="card now-insight"><div class="row between"><span class="eyebrow">SOMETHING WORTH THINKING ABOUT</span><span class="pill">'+html(insight.time)+'</span></div><h2>'+html(insight.title)+'</h2><p class="muted">'+html(insight.summary)+'</p>'+btn('Take one insight into today '+ic('arrow'),'lesson','secondary','data-id="'+html(insight.id)+'"')+'</section>'+
+ '<section class="card now-mirror"><div class="row between"><h2>Your life mirror</h2><span class="pill">Last 7 days</span></div><div class="mirror-stats"><div><strong>'+counts.done+'</strong><span>actions completed</span></div><div><strong>'+counts.parked+'</strong><span>thoughts parked</span></div></div>'+(counts.top?'<p class="muted">Most completed actions: '+html(labelCategory(counts.top))+'. Does that still reflect what matters to you?</p>':'<p class="muted">Your real actions will tell the story here. No scores, no streaks.</p>')+'<button class="btn btn-quiet" data-page="journey">View my journey '+ic('arrow')+'</button></section></div>'+
+ '<details class="card now-secondary"><summary>Daily modes &amp; chosen actions</summary><div class="stack section-gap">'+checkinButtons()+(ms.length?'<div class="mission-list">'+ms.map(missionRow).join('')+'</div>':'<p class="muted">No actions scheduled yet.</p>')+(ms.length<3?btn(ic('plus')+' Choose my own action','add-mission','secondary'):'')+'</div></details>'+
+ discovery+'<section class="card now-profile"><div><h3>'+(profileData()?'Still heading in the right direction?':'Let Wolfie get to know you, when you’re ready.')+'</h3><p class="muted">'+(profileData()?'Your priorities and interests can change anytime.':'Optional discovery helps tailor your suggestions. No test required to get started.')+'</p></div>'+btn(profileData()?'Recalibrate':'Build my profile',profileData()?'wolf-review':'wolf-edit','secondary')+'</section></div>';
+}
+function quickDiscovery(p){
+ if(pref('now-discovery:'+date(),false)||(!pref('now-progressive',false)&&profileData()))return '';
+ const keys=['priorities','foundations','values','style','pace','interests','name'];
+ const key=keys.find(k=>Array.isArray(p[k])?!p[k].length:!p[k]);
+ if(!key)return '';
+ const q=QUESTIONS.find(x=>x.id===key);if(!q)return '';
+ const options=q.type?'<label><span class="sr-only">'+html(q.title)+'</span><input name="answer" maxlength="'+q.max+'" placeholder="'+html(q.placeholder||'')+'"></label>':'<fieldset class="quiz-options compact"><legend class="sr-only">'+html(q.title)+'</legend>'+q.options.map(([k,l])=>'<label class="quiz-option"><input name="answer" type="'+(q.multi?'checkbox':'radio')+'" value="'+k+'"><span>'+html(l)+'</span></label>').join('')+'</fieldset>';
+ return '<section class="card now-discovery"><div class="wolf-mini"><img src="assets/wolfie.webp" alt=""><div><span class="eyebrow gold">ONE SMALL QUESTION</span><h2>'+html(q.title)+'</h2></div></div><p class="muted">'+html(q.hint)+'</p><form id="now-discovery-form" class="form-grid"><input type="hidden" name="question" value="'+html(q.id)+'">'+options+'<div class="row-actions"><button class="btn btn-primary" type="submit">Save my answer</button>'+btn('Not today','now-discovery-skip','quiet')+'</div></form></section>';
+}
+const RESCUE={
+ overwhelm:['Get it out of your head','Write or speak three things on your mind. Choose one; the rest can go in your inbox.','capture'],
+ distraction:['Come back to one thing','Name the action you were trying to do. Put distractions aside for five minutes.','mission'],
+ start:['Make the beginning tiny','Choose one task and write the first physical action you can take.','mission'],
+ boredom:['Make room for curiosity','Give a new interest five intentional minutes, without making it a commitment.','mission'],
+ energy:['A smaller day is okay','Choose a comfortable five-minute action or take a restorative pause.','mission'],
+ ready:['Use the energy deliberately','Name one meaningful outcome you’d like to move forward.','mission']
+};
+function rescueCard(state){const r=RESCUE[state];if(!r)return '';return '<section class="card now-result"><div class="row between"><span class="eyebrow gold">WOLFIE · YOUR RESET</span>'+btn('Dismiss','now-dismiss-rescue','quiet')+'</div><h2>'+html(r[0])+'</h2><p>'+html(r[1])+'</p>'+btn(r[2]==='capture'?'Let’s talk it out':'Choose a five-minute move',r[2]==='capture'?'now-jump-input':'now-rescue-action','primary','data-value="'+html(state)+'"')+'</section>';}
+function nowResult(){
+ const r=nowReview;
+ if(r.safety)return '<section class="card now-result"><h2>Pause for a moment.</h2><p>Wolfie is a simple planner, not an emergency or medical service. If you or someone else may be in immediate danger, contact local emergency services or a trusted person who can help right now.</p>'+btn('Close this panel','now-clear','secondary')+'</section>';
+ const s=r.items.find(x=>x.index===nowSelection&&x.kind==='act');
+ const acts=r.items.filter(x=>x.kind==='act'),decisions=r.items.filter(x=>x.kind==='decide'),parks=r.items.filter(x=>x.kind==='park');
+ return '<section class="card now-result" id="now-result" tabindex="-1"><div class="row between"><span class="eyebrow gold">LET’S UNTANGLE THIS</span>'+btn('Start over','now-clear','quiet')+'</div><h2>'+ (s?'One move first.':'Choose what needs your attention.') +'</h2><p class="muted">I found '+acts.length+' possible '+(acts.length===1?'action':'actions')+', '+decisions.length+' '+(decisions.length===1?'decision':'decisions')+' and '+parks.length+' other '+(parks.length===1?'thought':'thoughts')+'. These are rule-based suggestions; review them.</p>'+
+ (s?'<form id="now-focus-form" class="now-next-form"><div class="now-next"><label class="now-time">Focus time<select name="minutes"><option value="5" '+(r.minutes===5?'selected':'')+'>5 minutes</option><option value="10" '+(r.minutes===10?'selected':'')+'>10 minutes</option><option value="15">15 minutes</option></select></label><label>Next move<input name="action" value="'+html(s.title)+'" required maxlength="160"></label><p class="muted">'+html(reasonFor(s))+'</p><div class="notice"><b>First small step</b><p>'+html(s.step)+'</p></div></div><label class="park-option"><input type="checkbox" name="park" '+(nowPark?'checked':'')+'> Save remaining thoughts in my inbox</label><button type="submit" class="btn btn-primary full">'+ic('play')+' Save &amp; focus on this</button></form>':'<div class="notice">Some thoughts may not be actionable yet. Park them, open a decision worksheet, or choose your own action.</div>')+
+ '<div class="now-buckets">'+(acts.length?'<div><h3>Possible actions</h3>'+acts.map(x=>'<div class="now-item"><div><b>'+html(x.title)+'</b><small>'+html(labelCategory(x.category))+(x.excluded?' · Previously excluded area':'')+'</small></div>'+btn(nowSelection===x.index?'Selected':'Choose','now-pick','secondary','data-id="'+x.index+'" aria-pressed="'+(nowSelection===x.index)+'"')+'</div>').join('')+'</div>':'')+
+ (decisions.length?'<div><h3>Decisions to think through</h3>'+decisions.map(x=>'<div class="now-item"><div><b>'+html(x.text)+'</b></div>'+btn('Think it through','now-decision-item','secondary','data-id="'+x.index+'"')+'</div>').join('')+'</div>':'')+
+ (parks.length?'<div><h3>Park for later</h3>'+parks.map(x=>'<div class="now-item"><div>'+html(x.text)+'</div></div>').join('')+'</div>':'')+'</div><div class="row-actions">'+btn('Save all to inbox','now-park-all','secondary')+btn('Choose my own action','now-own','quiet')+'</div></section>';
+}
+function nowOrganize(text){nowInput=cleanText(text,4000);if(!nowInput){toast('Tell Wolfie one thing on your mind.');return;}nowReview=organize(nowInput,profileData()||{},currentMode());nowSelection=nowReview.best?.index??null;nowPark=true;render();requestAnimationFrame(()=>{const el=$('#now-result');el?.scrollIntoView({block:'start',behavior:'auto'});el?.focus({preventScroll:true});});}
+function parkNow(items){for(const x of items){const text=cleanText(x.text,4000);if(!text)continue;store.put('captures',id(),{text,category:safeCategory(x.category),kind:x.kind,archived:false,converted:false,date:date()});}}
+function nowClear(){nowInput='';nowReview=null;nowSelection=null;nowPark=true;}
+function nowInbox(){
+ const inbox=currentInbox();
+ openModal('Your mental inbox','<div class="stack"><p class="muted">Things you’ve chosen to save. No automatic deadlines. Pick what matters, leave the rest here.</p>'+(inbox.length?inbox.map(x=>'<div class="now-item"><div><b>'+html(x.text)+'</b><small>'+html(labelCategory(x.category))+(x.kind?' · '+html(x.kind):'')+'</small></div><div class="row-actions">'+btn('Action','capture-mission','secondary','data-id="'+html(x.id)+'"')+(x.kind==='decide'?btn('Decide','now-decision-capture','secondary','data-id="'+html(x.id)+'"'):'')+btn(ic('archive'),'now-archive','quiet','data-id="'+html(x.id)+'" aria-label="Archive thought"')+'</div></div>').join(''):'<p class="notice">Nothing parked. Talk it out whenever something is on your mind.</p>')+'</div>');
+}
+function decisionForm(text=''){
+ const p=profileData()||{},values=labels(p.values,VALUES);
+ openModal('Make the decision yours','<form id="now-decision-form" class="form-grid"><p class="muted">Slow down enough to see the trade-offs. Wolfie won’t decide for you or tell you what to buy.</p><label>What are you deciding?<textarea name="decision" maxlength="300" required placeholder="I’m deciding whether…">'+html(text)+'</textarea></label>'+(values.length?'<p class="notice">Your selected values: '+html(values.join(' · '))+'. Which matter here?</p>':'')+'<label>What would saying yes give you?<textarea name="upside" maxlength="300" placeholder="What need, value or experience would it serve?"></textarea></label><label>What would saying yes cost you?<textarea name="tradeoff" maxlength="300" placeholder="Money, time, attention, opportunity…"></textarea></label><label>Is it reversible?<select name="reversible"><option value="unsure">Not sure yet</option><option value="easy">Mostly reversible</option><option value="hard">Difficult to reverse</option></select></label><label>What information or small experiment would help?<textarea name="next" maxlength="180" placeholder="A question, comparison, conversation or small step"></textarea></label><button class="btn btn-primary" type="submit">Review my decision</button></form>');
+}
+function decisionReview(d){const message=d.reversible==='hard'?'You marked this as difficult to reverse. Consider verifying the missing details and taking time before committing.':d.reversible==='easy'?'You marked this as mostly reversible. Consider whether a small, low-risk trial would clarify it.':'First work out what can be reversed and what the consequences could be.';
+ openModal('Your decision, not a verdict','<div class="stack"><h3>'+html(d.decision)+'</h3><div class="notice"><b>Potential upside</b><p>'+html(d.upside||'Not specified')+'</p><b>Trade-off</b><p>'+html(d.tradeoff||'Not specified')+'</p></div><p>'+html(message)+'</p><div class="notice"><b>Possible next step</b><p>'+html(d.next||'Identify one missing detail before deciding.')+'</p></div><form id="now-save-decision" class="form-grid"><input type="hidden" name="decision" value="'+html(d.decision)+'"><input type="hidden" name="upside" value="'+html(d.upside)+'"><input type="hidden" name="tradeoff" value="'+html(d.tradeoff)+'"><input type="hidden" name="next" value="'+html(d.next)+'"><input type="hidden" name="reversible" value="'+html(d.reversible)+'"><button type="submit" class="btn btn-primary">Save to my decision notes</button></form>'+btn('Don’t save','now-close','quiet')+'</div>');
 }
 
 function missionRow(m){let done=m.done?'done':'';return '<div class="mission '+done+'"><button type="button" class="check" data-action="toggle-mission" data-id="'+html(m.id)+'" aria-label="'+(m.done?'Mark incomplete: ':'Complete: ')+html(m.title)+'" aria-pressed="'+!!m.done+'">'+(m.done?icon('check'):'')+'</button><div class="grow"><div class="mission-text">'+html(m.title)+'</div><div class="muted">'+dot(m.category)+' '+html(labelCategory(m.category))+' · '+html(m.minutes||15)+' min'+(m.essential?' · Essential':'')+'</div></div><button class="btn btn-quiet" data-action="edit-mission" data-id="'+html(m.id)+'" aria-label="Edit mission">'+ic('edit')+'</button></div>'}
@@ -177,33 +242,48 @@ function ideaModal(l=null){openModal(l?'Save this insight':'Save an idea','<form
 function lessonModal(i){const l=LESSONS.find(x=>x.id===i);if(!l)return;openModal(l.title,'<div class="stack"><p class="eyebrow">'+html(labelCategory(l.category))+' · '+l.time+' READ · ORIGINAL LESSON</p><p>'+html(l.body)+'</p><div class="notice"><b>Put it into practice</b><p>'+html(l.action)+'</p></div>'+btn('Create a mission','lesson-mission','primary','data-id="'+l.id+'"')+btn(ic('bookmark')+' Save insight','lesson-save','secondary','data-id="'+l.id+'"')+'</div>')}
 function comeback(){openModal('Welcome back.','<div class="stack"><p>Nothing needs to be perfect. Let’s make the next few minutes manageable.</p><div class="notice">1. Choose your energy.<br>2. Pick one small action.<br>3. Revisit what matters without deleting progress.</div>'+btn('Set a low-energy day','comeback-low','primary')+btn('Review my goals','comeback-goals','secondary')+'</div>')}
 function timerText(seconds){return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')}
-function focus(){const r=next();if(r.kind==='empty'){closeModal();missionModal({title:energy()==='low'?'Take five quiet minutes':'',minutes:5});return;}openModal('Focus mode','<div class="timer"><div class="focus-companion"><img src="assets/wolfie.webp" alt="Wolfie stays with you"><span>One move together.</span></div><h3>'+html(r.text)+'</h3><p>One task. Everything else can wait.</p><time id="timer-count" aria-label="Time remaining">'+timerText(r.minutes*60)+'</time><div class="row-actions">'+btn(ic('play')+' Start','timer-toggle','primary')+btn('Reset','timer-reset')+'</div></div><div class="notice">You can pause, stop early or decide that you are finished. This is a tool, not a test.</div><div class="section-gap">'+btn('Mark this action complete','timer-complete','secondary','')+'</div>');
+function focus(selected=null){const r=selected||next();if(r.kind==='empty'){closeModal();missionModal({title:energy()==='low'?'Take five quiet minutes':'',minutes:5});return;}openModal('Focus mode','<div class="timer"><div class="focus-companion"><img src="assets/wolfie.webp" alt="Wolfie stays with you"><span>One move together.</span></div><h3>'+html(r.text)+'</h3><p>One task. Everything else can wait.</p><time id="timer-count" aria-label="Time remaining">'+timerText(r.minutes*60)+'</time><div class="row-actions">'+btn(ic('play')+' Start','timer-toggle','primary')+btn('Reset','timer-reset')+'</div></div><div class="notice">You can pause, stop early or decide that you are finished. This is a tool, not a test.</div><div class="section-gap">'+btn('Mark this action complete','timer-complete','secondary','')+'</div>');
  focusTimer={r,remaining:r.minutes*60,initial:r.minutes*60,end:0,running:false,interval:null};}
 function timerPaint(){if(!focusTimer)return;const t=focusTimer;if(t.running){t.remaining=Math.max(0,Math.ceil((t.end-Date.now())/1000));if(!t.remaining){t.running=false;clearInterval(t.interval);t.interval=null;toast('Focus time complete. Take a moment to check in.');}}const c=$('#timer-count');if(c)c.textContent=timerText(t.remaining);const b=dlg.querySelector('[data-action=timer-toggle]');if(b)b.innerHTML=ic(t.running?'pause':'play')+' '+(t.running?'Pause':t.remaining===t.initial?'Start':'Resume');}
 function toggleTimer(){if(!focusTimer)return;let t=focusTimer;if(t.running){t.running=false;t.remaining=Math.max(0,Math.ceil((t.end-Date.now())/1000));clearInterval(t.interval);t.interval=null;}else{if(t.remaining===0)t.remaining=t.initial;t.end=Date.now()+t.remaining*1000;t.running=true;t.interval=setInterval(timerPaint,250);}timerPaint();}
 function archiveLegacy(){const raw={};for(const key of ['project0100_v4','project0100_v26']){const val=localStorage.getItem(key);if(val!==null){try{raw[key]=JSON.parse(val)}catch{raw[key]={raw:val}}}}if(!Object.keys(raw).length){toast('No legacy data was found on this origin.');return;}if(write(()=>store.import(raw),'Legacy records archived without changing originals.'))render();}
 function exportBackup(){try{const payload=JSON.stringify(store.export(),null,2),blob=new Blob([payload],{type:'application/json'}),url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='project0100-alpha-backup-'+date()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Backup exported. Keep it private.');}catch(e){toast('Export failed.');}}
 function importBackup(){openModal('Import a backup','<form class="form-grid" id="import-form"><p class="notice">Only import files you trust. Existing records are preserved, conflicting records are skipped, and old-format backups are archived.</p><label>JSON backup file<input name="file" type="file" accept="application/json,.json" required></label><button class="btn btn-primary" type="submit">Import backup</button></form>')}
-function voice(){const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;const status=$('#voice-status'),input=$('#capture-text');if(!Speech){status.textContent='Voice is unavailable in this browser. Use the text box.';return;}if(recognition){recognition.stop();recognition=null;return;}try{const rec=new Speech();recognition=rec;rec.interimResults=false;rec.continuous=false;let existing=input.value;rec.onresult=e=>{const transcript=Array.from(e.results).map(x=>x[0].transcript).join(' ');input.value=(existing?existing+'\n':'')+transcript;};rec.onerror=()=>{if(status)status.textContent='Voice capture was unavailable. Your text is still here.';};rec.onend=()=>{recognition=null;if(status&&status.isConnected&&!status.textContent.includes('unavailable'))status.textContent='Voice capture stopped. Review the text before saving.';};rec.start();status.textContent='Listening…';}catch{status.textContent='Unable to start voice capture. Type your thought instead.';}}
+function voice(inputSelector='#capture-text',statusSelector='#voice-status'){const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;const status=$(statusSelector),input=$(inputSelector);if(!status||!input)return;if(!Speech){status.textContent='Voice is unavailable in this browser. Use the text box.';return;}if(recognition){recognition.stop();recognition=null;return;}try{const rec=new Speech();recognition=rec;rec.interimResults=false;rec.continuous=false;let existing=input.value;rec.onresult=e=>{const transcript=Array.from(e.results).map(x=>x[0].transcript).join(' ');input.value=(existing?existing+'\n':'')+transcript;if(input.id==='now-text')nowInput=input.value;};rec.onerror=()=>{if(status)status.textContent='Voice capture was unavailable. Your text is still here.';};rec.onend=()=>{recognition=null;if(status&&status.isConnected&&!status.textContent.includes('unavailable'))status.textContent='Voice capture stopped. Review the text before saving.';};rec.start();status.textContent='Listening…';}catch{status.textContent='Unable to start voice capture. Type your thought instead.';}}
 function byId(c,i){const r=get(c,i);if(!r)toast('That item no longer exists.');return r;}
 document.addEventListener('click',e=>{
  const el=e.target.closest('button,[data-page]');if(!el)return;
  if(el.dataset.page){goto(el.dataset.page);return;}
  if(el.dataset.close){closeModal();return;}
- if(el.id==='capture-open'){haveCapture();return;}
+ if(el.id==='capture-open'){goto('today');$('#now-text')?.focus();return;}
  const a=el.dataset.action,i=el.dataset.id,v=el.dataset.value;
  if(!a)return;
  switch(a){
+ case 'now-discovery-skip':if(write(()=>store.setPref('now-discovery:'+date(),true)))render();break;
+ case 'now-dismiss-rescue':if(write(()=>store.remove('preferences','now-stuck:'+date())))render();break;
+ case 'now-jump-input':$('#now-text')?.focus();break;
+ case 'now-rescue-action':missionModal({title:'',minutes:5});break;
+ case 'now-voice':voice('#now-text','#now-voice-status');break;
+ case 'now-pick':{const index=Number(i),x=nowReview?.items.find(t=>t.index===index&&t.kind==='act');if(x){nowSelection=index;nowPark=$('#now-focus-form [name=park]')?.checked??true;render();}break;}
+ case 'now-clear':nowClear();render();break;
+ case 'now-inbox':nowInbox();break;
+ case 'now-archive':if(write(()=>store.patch('captures',i,{archived:true}),'Thought archived.')){render();nowInbox();}break;
+ case 'now-park-all':if(nowReview&&!nowReview.safety&&write(()=>parkNow(nowReview.items),'Thoughts saved. You can return to them anytime.')){nowClear();render();nowInbox();}break;
+ case 'now-decision':decisionForm();break;
+ case 'now-decision-item':{const row=nowReview?.items.find(x=>x.index===Number(i));if(row)decisionForm(row.text);break;}
+ case 'now-decision-capture':{const c=get('captures',i);if(c)decisionForm(c.text);break;}
+ case 'now-own':missionModal({title:'',minutes:5});break;
+ case 'now-close':closeModal();break;
  case 'wolf-begin':setStep(0);break;
  case 'wolf-back':setStep(draft().step-1);break;
  case 'wolf-skip':{const d=draft(),q=QUESTIONS[d.step];if(q)delete d.answers[q.id];setStep(d.step+1,d.answers);break;}
- case 'wolf-finish':{const p=makeProfile(draft().answers,date());if(write(()=>{store.setPref('wolf-profile',p);store.setPref('name',p.name);store.remove('preferences','wolf-draft');store.setPref('wolf-intro-skipped',false);},'Your chapter starts now.'))goto('today');break;}
+ case 'wolf-finish':{const p=makeProfile(draft().answers,date());if(write(()=>{store.setPref('wolf-profile',p);store.setPref('name',p.name);store.remove('preferences','wolf-draft');store.setPref('wolf-intro-skipped',false);store.setPref('now-progressive',false);},'Your chapter starts now.'))goto('today');break;}
  case 'wolf-skip-all':if(write(()=>{store.setPref('wolf-intro-skipped',true);store.remove('preferences','wolf-draft');}))goto('today');break;
- case 'wolf-edit':{const p=profileData()||{};if(saveDraft({step:0,answers:p,editing:true}))goto('onboarding');break;}
+ case 'wolf-edit':{const p=profileData()||{};const old=draft();if(old.step>=0&&old.step<=QUESTIONS.length&&Object.keys(old.answers||{}).length){if(saveDraft({...old,editing:true}))goto('onboarding');}else if(saveDraft({step:0,answers:p,editing:true}))goto('onboarding');break;}
  case 'wolf-cancel':if(write(()=>{store.remove('preferences','wolf-draft');if(!profileData())store.setPref('wolf-intro-skipped',true);}))goto('profile');break;
  case 'wolf-mode':{const m=MODES.find(x=>x[0]===v);if(m&&write(()=>{store.setPref('mode:'+date(),v);store.setPref('energy:'+date(),m[3]);}))render();break;}
  case 'wolf-stuck':wolfStuck();break;
- case 'wolf-friction':{const s=STATE_CHOICES.find(x=>x[0]===v);if(s&&write(()=>{store.setPref('mode:'+date(),s[2]);store.setPref('energy:'+date(),MODES.find(m=>m[0]===s[2])[3]);store.put('feedback',id(),{reason:'check-in',state:v,date:date()});},'Let’s take the next step.')){closeModal();goto('today');}break;}
+ case 'wolf-friction':{const s=STATE_CHOICES.find(x=>x[0]===v);if(s&&write(()=>{store.setPref('mode:'+date(),s[2]);store.setPref('energy:'+date(),MODES.find(m=>m[0]===s[2])[3]);store.put('feedback',id(),{reason:'check-in',state:v,date:date()});store.setPref('now-stuck:'+date(),v);},'Let’s take the next step.')){closeModal();goto('today');}break;}
  case 'wolf-accept':acceptSuggestion(i);break;
  case 'wolf-small':acceptSuggestion(i,true);break;
  case 'wolf-decline':if(write(()=>store.put('feedback',id(),{reason:'not-now',key:i,date:date()}),'Not today. We’ll leave that for later.'))render();break;
@@ -211,7 +291,7 @@ document.addEventListener('click',e=>{
  case 'wolf-pace-five':if(profileData()&&write(()=>store.setPref('wolf-profile',{...profileData(),pace:'5'}),'Five minutes is your new starting preference.'))render();break;
  case 'wolf-pace-dismiss':if(write(()=>store.setPref('dismiss-pace:'+date(),true)))render();break;
  case 'wolf-delete':openModal('Clear your Wolf Profile?','<p>Your profile, draft and feedback will be deleted from this browser. Your missions, saved goals and old Alpha records will stay intact.</p><div class="row-actions section-gap">'+btn('Clear profile and feedback','wolf-delete-confirm','primary')+btn('Cancel','wolf-delete-cancel','quiet')+'</div>');break;
- case 'wolf-delete-confirm':if(write(()=>{store.remove('preferences','wolf-profile');store.remove('preferences','wolf-draft');store.remove('preferences','name');for(const f of list('feedback'))store.remove('feedback',f.id);store.setPref('wolf-intro-skipped',false);},'Profile cleared.')){closeModal();goto('onboarding');}break;
+ case 'wolf-delete-confirm':if(write(()=>{store.remove('preferences','wolf-profile');store.remove('preferences','wolf-draft');store.remove('preferences','name');store.remove('preferences','now-progressive');for(const f of list('feedback'))store.remove('feedback',f.id);store.setPref('wolf-intro-skipped',false);},'Profile cleared.')){closeModal();goto('today');}break;
  case 'wolf-delete-cancel':closeModal();break;
  case 'export-prior':priorBackup();break;
  case 'energy':if(ENERGY.includes(v)&&write(()=>{store.setPref('energy:'+date(),v);store.setPref('mode:'+date(),v==='low'?'den':v==='high'?'hunt':'steady');}))render();break;
@@ -247,10 +327,32 @@ document.addEventListener('click',e=>{
  case 'archive-legacy':archiveLegacy();break;
  }
 });
+document.addEventListener('input',e=>{if(e.target?.id==='now-text')nowInput=e.target.value;});
 document.addEventListener('submit',async e=>{
  const f=e.target;if(!(f instanceof HTMLFormElement))return;e.preventDefault();const d=new FormData(f);
  const val=(k,max=250)=>cleanText(d.get(k),max);
  switch(f.id){
+ case 'now-discovery-form':{
+ const key=val('question'),q=QUESTIONS.find(x=>x.id===key);
+ if(!q)return;const raw=q.multi?d.getAll('answer'):d.get('answer');
+ if(q.multi&&raw.length>q.multi){toast('Choose up to '+q.multi+'.');return;}
+ const answer=normalizeAnswer(q,raw);
+ if(!answer||(Array.isArray(answer)&&!answer.length)){toast('Choose an answer, or skip today.');return;}
+ const p=makeProfile({...profileData(),[key]:answer},date());
+ if(write(()=>{store.setPref('wolf-profile',p);store.setPref('now-progressive',true);store.setPref('now-discovery:'+date(),true);},'Thanks. Wolfie will use your answer for future suggestions.'))render();
+ break;}
+ case 'now-form':nowOrganize(val('thoughts',4000));break;
+ case 'now-focus-form':{
+   const item=nowReview?.items.find(x=>x.index===nowSelection&&x.kind==='act'),action=val('action',160);
+   if(!item||!action)return;
+   if(activeMissions().length>=3){toast('You already have three chosen actions today. Edit or archive one in Daily modes & chosen actions, or save these thoughts to your inbox.');return;}
+   const mid=id(),minutes=[5,10,15].includes(Number(d.get('minutes')))?Number(d.get('minutes')):nowReview.minutes;
+   if(write(()=>{store.put('missions',mid,{title:action,category:safeCategory(item.category),minutes,date:date(),essential:true,done:false});if(d.has('park'))parkNow(nowReview.items.filter(x=>x.index!==item.index));},'One move chosen. The rest can wait.')){nowClear();render();focus({kind:'mission',item:get('missions',mid),text:action,minutes});}
+   break;}
+ case 'now-decision-form':decisionReview({decision:val('decision',300),upside:val('upside',300),tradeoff:val('tradeoff',300),next:val('next',180),reversible:val('reversible')});break;
+ case 'now-save-decision':{
+   const decision=val('decision',300),upside=val('upside',300),tradeoff=val('tradeoff',300),step=val('next',180),rev=val('reversible');
+   if(write(()=>store.put('ideas',id(),{title:cleanText(decision,150),category:safeCategory(areaOf(decision)),note:'Upside: '+upside+'\nTrade-off: '+tradeoff+'\nReversibility: '+rev+'\nNext information or step: '+step,url:'',archived:false,kind:'decision'}),'Decision notes saved in Grow.')){closeModal();render();}break;}
  case 'wolf-question-form':{const dr=draft(),q=QUESTIONS[dr.step];if(!q)return;const input=q.multi?d.getAll('answer'):d.get('answer');if(q.multi&&input.length>q.multi){$('#quiz-error').textContent='Choose up to '+q.multi+'.';return;}if(!q.type&&!q.multi&&!input){$('#quiz-error').textContent='Choose an answer or skip this question.';return;}dr.answers[q.id]=normalizeAnswer(q,input);setStep(dr.step+1,dr.answers);break;}
  case 'wolf-review-form':{const priorities=d.getAll('priorities');if(priorities.length>3){toast('Choose up to three priorities.');return;}const p=makeProfile({...profileData(),chapterName:val('chapterName'),priorities,goal:val('goal',240),goalArea:val('goalArea'),interests:val('interests',300),notNow:val('notNow',240)},date());if(write(()=>{store.setPref('wolf-profile',p);store.setPref('wolf-intro-skipped',false);event('Chapter recalibrated','You chose your current direction.','mind');},'Your direction has been updated.')){closeModal();goto('today');}break;}
  case 'mission-form':{
@@ -274,4 +376,4 @@ document.addEventListener('submit',async e=>{
  }
 });
 window.addEventListener('storage',e=>{if(e.key?.startsWith(PREFIX)&&!dlg.open)render()});
-installIcons();if(draft().editing)page='onboarding';render();
+installIcons();render();
