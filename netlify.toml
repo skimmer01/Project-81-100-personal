@@ -1,0 +1,8 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# Preview-only configuration: main's existing production app stays as-is.
+[context.deploy-preview]
+  publish = "alpha"
+
+[context.branch-deploy]
+  publish = "alpha"
