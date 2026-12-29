@@ -1,7 +1,8 @@
 // Local-first preview storage. Each record has its own key so unrelated screens
 // cannot overwrite one another by saving a stale global snapshot.
-export const PREFIX = 'project0100.alpha.v1:';
-export const COLLECTIONS = ['missions','goals','ideas','reviews','captures','events','preferences','legacy'];
+export const PREFIX = 'project0100.wolf.v2:';
+export const PRIOR_PREFIX = 'project0100.alpha.v1:';
+export const COLLECTIONS = ['missions','goals','ideas','reviews','captures','events','preferences','legacy','feedback'];
 export const CATEGORIES = [
  ['body','Body','activity'],['money','Money','wallet'],['mind','Mind','brain'],['relationships','Relationships','heart'],
  ['business','Business','briefcase'],['home','Home','home'],['adventure','Adventure','mountain'],['joy','Joy','sun']
@@ -29,6 +30,7 @@ function objectRecord(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
 function parse(s){try{return JSON.parse(s);}catch{return null;}}
 export class Store {
  constructor(storage){this.storage=storage;}
+ remove(c,i){this.storage.removeItem(recordKey(c,i));}
  get(c,i){return parse(this.storage.getItem(recordKey(c,i)));}
  list(c){const p=PREFIX+c+':',out=[];for(let i=0;i<this.storage.length;i++){const k=this.storage.key(i);if(k?.startsWith(p)){const v=parse(this.storage.getItem(k));if(objectRecord(v))out.push(v);}}return out;}
  put(c,i,record){if(!objectRecord(record))throw Error('Invalid record');const old=this.get(c,i);const value={...record,id:i,createdAt:record.createdAt||old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};this.storage.setItem(recordKey(c,i),JSON.stringify(value));return value;}

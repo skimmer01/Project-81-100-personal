@@ -5,3 +5,16 @@
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), geolocation=(), microphone=(self)
   Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+/index.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/app.js
+  Cache-Control: no-cache
+/model.js
+  Cache-Control: no-cache
+/wolf-profile.js
+  Cache-Control: no-cache
+/style.css
+  Cache-Control: no-cache
