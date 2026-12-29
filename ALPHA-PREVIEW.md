@@ -2,9 +2,7 @@
 
 Life changes. So should your goals.
 
-This is a development-only, mobile-first preview. The original production pages
-and the main branch have not been changed. Netlify preview contexts publish
-only the `alpha/` directory, which contains no legacy seed records.
+This is a mobile-first Alpha release. With owner approval, Netlify publishes only the alpha directory. Original legacy files remain in Git history but are not included in this release. Old entry URLs redirect to the Alpha app. Browser-local old keys are untouched.
 
 ## Run locally
 
@@ -37,7 +35,7 @@ Run core regression tests: `node --test tests/alpha-model.test.mjs`.
 5. Add authenticated server-side AI coaching only with explicit user consent.
 6. Review Deepstash sharing/export compatibility and seek authorization for any
    direct API integration; no scraping or proprietary content import.
-7. Obtain approval before promoting an updated entry point to production.
+7. Continue toward authenticated production data storage; this Alpha release is owner-approved and local-first.
 
 The preview deliberately does not seed any personal financial or health data.
-Production debt/business records remain in the legacy app.
+Debt/business tools are not yet ported; previous device-local records remain untouched. The Alpha settings page offers local backup and legacy archival if data is detected on the original origin.

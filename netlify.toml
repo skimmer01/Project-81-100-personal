@@ -1,6 +1,10 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
-# Preview-only configuration: main's existing production app stays as-is.
+# All contexts serve the new Alpha app. Legacy source is deliberately outside
+# the publish directory, and browser-local legacy records are not modified.
+[build]
+  publish = "alpha"
+
 [context.deploy-preview]
   publish = "alpha"
 
