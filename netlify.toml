@@ -1,12 +1,8 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
-
-# All contexts serve the new Alpha app. Legacy source is deliberately outside
-# the publish directory, and browser-local legacy records are not modified.
+# Reborn publishes the new experience; legacy source remains recoverable.
 [build]
-  publish = "alpha"
-
+  publish = "reborn"
 [context.deploy-preview]
-  publish = "alpha"
-
+  publish = "reborn"
 [context.branch-deploy]
-  publish = "alpha"
+  publish = "reborn"
