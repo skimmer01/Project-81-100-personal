@@ -5,7 +5,8 @@
   "dependencies": {
     "@netlify/database": "latest",
     "@netlify/functions": "latest",
-    "web-push": "latest"
+    "web-push": "latest",
+    "openai": "^6.0.0"
   },
   "devDependencies": {
     "@types/web-push": "latest"
